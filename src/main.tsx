@@ -8,11 +8,12 @@ import { Walk } from './pages/Walk';
 import './styles.css';
 
 const route = () => location.hash.replace(/^#\/?/, '').split('/');
+const WAS_IN = 'blue-gate:in';   // someone signed in here before, so show their doors while the check runs
 function App() {
-  const [[page, arg], setRoute] = useState(route), [inside, setInside] = useState<boolean | null>(null), [n, again] = useState(0);
+  const [[page, arg], setRoute] = useState(route), [inside, setInside] = useState<boolean | null>(() => (localStorage.getItem(WAS_IN) ? true : null)), [n, again] = useState(0);
   useEffect(() => { const f = () => { setRoute(route()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const owner = ['doors', 'door', 'share'].includes(page);
-  useEffect(() => { if (owner) void store().user().then((u) => setInside(!!u)).catch(() => setInside(false)); }, [owner, n]);
+  useEffect(() => { if (owner) void store().user().then((u) => { if (u && !trying()) localStorage.setItem(WAS_IN, '1'); else localStorage.removeItem(WAS_IN); setInside(!!u); }).catch(() => setInside(!!localStorage.getItem(WAS_IN))); }, [owner, n]);
   if (page === 'w' && arg) return <Walk key={arg} secret={arg} />;
   if (!owner) return <Home />;
   if (inside === null) return <div className="page"><main><p>Opening</p></main></div>;

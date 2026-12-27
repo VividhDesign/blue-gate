@@ -3,6 +3,9 @@ export type Turn = (typeof TURNS)[number];
 
 export interface Step { id: string; turn: Turn; words: string; photo: string; changedAt: string }
 export interface Door { id: string; name: string; startNote: string; doorNote: string; steps: Step[] }
+/** A place in the list: its last photo only, so the list opens fast on a slow phone. */
+export interface Place { id: string; name: string; cover: string; photos: number }
+export type StepEdit = Partial<Omit<Step, 'id'>> & { pos?: number };
 export interface Pass { id: string; doorId: string; label: string; expiresAt: string; maxVisits: number | null; closed: boolean; opened: number }
 export type VisitState = 'walking' | 'stuck' | 'arrived';
 export interface Visit { id: string; passId: string; label: string; lang: string; startedAt: string; lastAt: string; stepNo: number; state: VisitState }
@@ -23,11 +26,12 @@ export interface Store {
   signUp(email: string, password: string): Promise<string | null>;
   signIn(email: string, password: string): Promise<string | null>;
   signOut(): Promise<void>;
-  doors(): Promise<Door[]>;
+  doors(): Promise<Place[]>;
   door(id: string): Promise<Door | null>;
   saveDoor(door: Omit<Door, 'steps'>): Promise<void>;
   removeDoor(id: string): Promise<void>;
-  saveStep(doorId: string, step: Step, pos: number): Promise<void>;
+  addSteps(doorId: string, steps: Step[], from: number): Promise<void>;
+  editStep(id: string, edit: StepEdit): Promise<void>;
   removeStep(id: string): Promise<void>;
   passes(doorId: string): Promise<Pass[]>;
   makePass(p: NewPass): Promise<string>;

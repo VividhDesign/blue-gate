@@ -8,7 +8,7 @@ import { ago, Bar, useLoad } from '../ui';
 const FOR = [{ label: 'One visit, today', hours: 24, max: 1 }, { label: 'Anyone, for a day', hours: 24, max: null }, { label: 'Anyone, for a week', hours: 168, max: null }] as const;
 
 export function Share({ id }: { id: string }) {
-  const { data: door } = useLoad(() => store().door(id), [id]), { data: passes, reload } = useLoad(() => store().passes(id), [id], 5000), { data: log } = useLoad(() => store().visits(id), [id], 3000);
+  const { data: door } = useLoad('door:' + id, () => store().door(id), [id]), { data: passes, reload } = useLoad('passes:' + id, () => store().passes(id), [id], 5000), { data: log } = useLoad('visits:' + id, () => store().visits(id), [id], 3000);
   const [link, setLink] = useState(''), [note, setNote] = useState('');
   if (!door) return <div className="page"><Bar back="/doors" /><main><p>Opening</p></main></div>;
   const reports = log ? report(door.steps, log.marks) : [], bad = worst(reports), good = reports.filter(fixed), active = (passes ?? []).filter((p) => !p.closed && p.expiresAt > new Date().toISOString()), share = log && arrivedShare(log.visits);

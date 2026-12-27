@@ -7,15 +7,19 @@ const PATHS: Record<Turn, string> = {
 };
 export const Arrow = ({ turn, size = 64 }: { turn: Turn; size?: number }) => <svg className="arrow" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true"><path d={PATHS[turn]} /></svg>;
 
-export function useLoad<T>(fn: () => Promise<T>, deps: unknown[], every = 0): { data: T | undefined; error: string; reload: () => void } {
-  const [data, set] = useState<T>(), [error, setError] = useState(''), [n, bump] = useState(0), live = useRef(0);
+/** What each screen last showed, so going back and forth is instant and the network only brings it up to date. */
+const seen = new Map<string, unknown>();
+export const forget = () => seen.clear();
+
+export function useLoad<T>(name: string, fn: () => Promise<T>, deps: unknown[], every = 0): { data: T | undefined; error: string; reload: () => void; put: (d: T) => void } {
+  const [data, setData] = useState<T | undefined>(() => seen.get(name) as T | undefined), set = (d: T) => { seen.set(name, d); setData(d); }, [error, setError] = useState(''), [n, bump] = useState(0), live = useRef(0);
   useEffect(() => {
     const me = ++live.current; let t: ReturnType<typeof setTimeout>;
     const run = async () => { try { const d = await fn(); if (live.current === me) { set(d); setError(''); } } catch (e) { if (live.current === me) setError((e as Error).message); } if (every && live.current === me) t = setTimeout(run, document.hidden ? every * 5 : every); };
     void run(); return () => { live.current++; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, n]);
-  return { data, error, reload: () => bump((x) => x + 1) };
+  return { data, error, reload: () => bump((x) => x + 1), put: (d) => { live.current++; set(d); } };
 }
 export const ago = (iso: string) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
 export const go = (path: string) => { location.hash = '#' + path; };
