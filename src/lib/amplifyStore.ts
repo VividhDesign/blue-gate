@@ -3,6 +3,7 @@ import { newSecret, sha256 } from './secret';
 import type { Door, Mark, MarkKind, NewPass, Pass, Place, Step, StepEdit, Store, Visit, Walk, WalkProblem } from './types';
 
 type Row = Record<string, any>;
+const WAITING = 'blue-gate:presses';
 const toStep = (r: Row): Step => ({ id: r.id, turn: r.turn, words: r.words, photo: r.photo, changedAt: new Date(r.changed_at).toISOString() });
 const toDoor = (r: Row): Door => ({ id: r.id, name: r.name, startNote: r.start_note, doorNote: r.door_note, steps: (r.steps ?? []).sort((a: Row, b: Row) => a.pos - b.pos).map(toStep) });
 
@@ -10,7 +11,7 @@ const toDoor = (r: Row): Door => ({ id: r.id, name: r.name, startNote: r.start_n
 export class AmplifyStore implements Store {
   readonly kind = 'amplify' as const;
   private api;
-  constructor(url: string, key: string) { this.api = createClient<any>(url, key); }
+  constructor(url: string, key: string) { this.api = createClient<any>(url, key); void this.send(); addEventListener('online', () => void this.send()); }
   private async ok<T>(q: PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<T> { const { data, error } = await q; if (error) { console.error(error.code, error.message); throw new Error('Could not reach your saved doors. Check the internet and try again.'); } return data; }
 
   async user() { const { data, error } = await this.api.auth.getSession(); if (error) throw new Error('offline'); const u = data?.session?.user; return u ? { email: u.email ?? '' } : null; }
@@ -51,8 +52,10 @@ export class AmplifyStore implements Store {
     if (error) return 'offline'; const r = data as Row; if (r.problem) return r.problem;
     sessionStorage.setItem(slot, key); return { key, startNote: r.startNote, doorNote: r.doorNote, stepNo: r.stepNo, steps: r.steps.map((s: Row) => ({ ...s, changedAt: new Date(s.changedAt).toISOString() })) };
   }
-  /** Lanes often have no signal, so a press waits on the phone and goes out when it can. The walk itself never waits. */
-  private waiting: Row[] = []; private sending = false;
-  async mark(key: string, stepId: string, kind: MarkKind, ms: number, stepNo: number) { this.waiting.push({ visitor_key: key, step: stepId, what: kind, took_ms: Math.round(ms), at_step: stepNo }); void this.send(); }
-  private async send() { if (this.sending) return; this.sending = true; while (this.waiting.length) { const { error } = await this.api.rpc('mark_walk', this.waiting[0]); if (error) { setTimeout(() => void this.send(), 4000); break; } this.waiting.shift(); } this.sending = false; }
+  /** Lanes often have no signal, so a press waits on the phone and goes out when it can. The walk itself never waits. They are
+   *  kept until they arrive, so closing the page at the door does not lose the last press. */
+  private waiting: Row[] = JSON.parse(localStorage.getItem(WAITING) ?? '[]'); private sending = false;
+  private keep() { localStorage.setItem(WAITING, JSON.stringify(this.waiting)); }
+  async mark(key: string, stepId: string, kind: MarkKind, ms: number, stepNo: number) { this.waiting.push({ visitor_key: key, step: stepId, what: kind, took_ms: Math.round(ms), at_step: stepNo }); this.keep(); void this.send(); }
+  private async send() { if (this.sending) return; this.sending = true; while (this.waiting.length) { const { error } = await this.api.rpc('mark_walk', this.waiting[0]); if (error) { setTimeout(() => void this.send(), 4000); break; } this.waiting.shift(); this.keep(); } this.sending = false; }
 }

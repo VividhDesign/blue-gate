@@ -10,6 +10,7 @@ export const Arrow = ({ turn, size = 64 }: { turn: Turn; size?: number }) => <sv
 /** What each screen last showed, so going back and forth is instant and the network only brings it up to date. */
 const seen = new Map<string, unknown>();
 export const forget = () => seen.clear();
+export const remember = (name: string, d: unknown) => { seen.set(name, d); };
 
 export function useLoad<T>(name: string, fn: () => Promise<T>, deps: unknown[], every = 0): { data: T | undefined; error: string; reload: () => void; put: (d: T) => void } {
   const [data, setData] = useState<T | undefined>(() => seen.get(name) as T | undefined), set = (d: T) => { seen.set(name, d); setData(d); }, [error, setError] = useState(''), [n, bump] = useState(0), live = useRef(0);

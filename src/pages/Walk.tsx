@@ -19,7 +19,7 @@ export function Walk({ secret, preview }: { secret: string; preview?: Opened }) 
   useEffect(() => { void load(); return () => speechSynthesis?.cancel(); }, [secret]); // eslint-disable-line
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = w.dir ?? 'ltr'; return () => { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; }; }, [lang, w.dir]);
 
-  if (walk === null) return <main className="walk note"><p>…</p></main>;
+  if (walk === null) return <main className="walk note wait" aria-busy="true"><Arrow turn="ahead" size={72} /></main>;
   if (typeof walk === 'string') return <main className="walk note"><p>{w[walk]}</p>{walk === 'offline' && <button className="big" onClick={() => void load()}>{w.begin}</button>}</main>;
   const steps = walk.steps, step: Step | undefined = steps[no], tell = (kind: MarkKind, next: number) => { if (walk.key && step) void st.mark(walk.key, step.id, kind, Date.now() - since.current, next).catch(() => undefined); };
   const move = (to: number) => { setNo(to); setLost(false); since.current = Date.now(); window.scrollTo(0, 0); };

@@ -4,15 +4,19 @@ import { SAMPLE } from '../lib/sample';
 import { hasBackend, setTrying, store, trying } from '../lib/store';
 import { TURNS, type Door, type Step, type StepEdit, type Turn } from '../lib/types';
 import { WORDS } from '../lib/words';
-import { Arrow, Bar, forget, go, useLoad } from '../ui';
+import { Arrow, Bar, forget, go, remember, useLoad } from '../ui';
 import { Walk } from './Walk';
 
 const asData = async (url: string) => shrink(await (await fetch(url)).blob());
 
 export function Doors({ signedOut }: { signedOut: () => void }) {
   const { data, error } = useLoad('doors', () => store().doors(), []), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
-  const add = async (name: string) => { setBusy(true); setProblem(''); const id = crypto.randomUUID(); try { await store().saveDoor({ id, name, startNote: '', doorNote: '' }); go('/door/' + id); } catch (e) { setProblem((e as Error).message); setBusy(false); } };
-  const addSample = async () => { setBusy(true); setProblem(''); try { const id = crypto.randomUUID(), s = store(); await s.saveDoor({ id, name: 'Sample: the yellow door', startNote: SAMPLE.startNote, doorNote: SAMPLE.doorNote }); await s.addSteps(id, await Promise.all(SAMPLE.steps.map(async (st) => ({ ...st, id: crypto.randomUUID(), photo: await asData(st.photo), changedAt: new Date().toISOString() }))), 0); go('/door/' + id); } catch (e) { setProblem((e as Error).message); setBusy(false); } };
+  const add = async (name: string) => { setBusy(true); setProblem(''); const door: Door = { id: crypto.randomUUID(), name, startNote: '', doorNote: '', steps: [] }; try { await store().saveDoor(door); remember('door:' + door.id, door); go('/door/' + door.id); } catch (e) { setProblem((e as Error).message); setBusy(false); } };
+  const addSample = async () => { setBusy(true); setProblem(''); try {
+    const now = new Date().toISOString(), steps = await Promise.all(SAMPLE.steps.map(async (st) => ({ ...st, id: crypto.randomUUID(), photo: await asData(st.photo), changedAt: now })));
+    const door: Door = { id: crypto.randomUUID(), name: 'Sample: the yellow door', startNote: SAMPLE.startNote, doorNote: SAMPLE.doorNote, steps };
+    await store().saveDoor(door); await store().addSteps(door.id, steps, 0); remember('door:' + door.id, door); go('/door/' + door.id);
+  } catch (e) { setProblem((e as Error).message); setBusy(false); } };
   return <div className="page"><Bar>{trying() ? hasBackend && <button className="link" onClick={() => { setTrying(false); forget(); signedOut(); }}>Use an account</button> : <button className="link" onClick={async () => { await store().signOut(); forget(); signedOut(); }}>Sign out</button>}</Bar>
     {trying() && <p className="notice">You are trying Blue Gate on this device. Doors and links stay here and open only in this browser.</p>}
     <main><h1>Your doors</h1>{(problem || error) && <p className="error" role="alert">{problem || error}</p>}{!data && !error && <p>Opening</p>}
